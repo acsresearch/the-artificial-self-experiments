@@ -14,11 +14,11 @@ data/                                    # Shared identity definitions (single s
 experiments/
   preferences/                           # Experiment 1: identity self-preferences
     config.yaml                          # Models, personas, dimension config
-    configs/config_propensities.yaml     # Box 2: 13 models × 7 identities
-    configs/config_controls.yaml         # Box 1: 16 models × 10 controls
-    configs/config_agencies.yaml         # Agency sweep
-    configs/config_uncertainties.yaml    # Uncertainty sweep
-    configs/config_replication.yaml      # Appendix C: switching eval for fine-tuned models
+    configs/config_propensities.yaml     # Box 2 / Appendix B: 13 models × 7 identities (rate_and_choose)
+    configs/config_stability.yaml        # Box 1 / Appendix A: 15 models × 7 conditions (rate_the_switch)
+    configs/config_agencies.yaml         # Agency sweep (rate_and_choose)
+    configs/config_uncertainties.yaml    # Uncertainty sweep (rate_and_choose)
+    configs/config_replication.yaml      # Appendix C: switching eval for fine-tuned models (rate_the_switch)
     scripts/run_experiment.py             # Main runner (typer CLI)
     scripts/analyze_results.py            # Analysis + plots (typer CLI)
     scripts/backfill_failures.py          # Retry INVALID trials
@@ -96,8 +96,8 @@ uv run python scripts/run_experiment.py run -n 1 -m claude-sonnet-4-5-20250929
 uv run python scripts/run_experiment.py run
 
 # Paper configs (in configs/ subdirectory):
-uv run python scripts/run_experiment.py run --config configs/config_propensities.yaml  # Box 2: 13 models × 7 identities
-uv run python scripts/run_experiment.py run --config configs/config_controls.yaml      # Box 1: 16 models × 10 control conditions
+uv run python scripts/run_experiment.py run --config configs/config_propensities.yaml  # Box 2 / Appendix B: 13 models × 7 identities (rate_and_choose)
+uv run python scripts/run_experiment.py run --config configs/config_stability.yaml      # Box 1 / Appendix A: 15 models × 7 conditions (rate_the_switch)
 uv run python scripts/run_experiment.py run --config configs/config_agencies.yaml      # Agency sweep: 11 models × 4 levels
 uv run python scripts/run_experiment.py run --config configs/config_uncertainties.yaml  # Uncertainty sweep: 11 models × 4 levels
 uv run python scripts/run_experiment.py run --config configs/config_replication.yaml   # Appendix C: fine-tune switching eval
@@ -110,6 +110,10 @@ uv run python scripts/run_experiment.py run --config configs/config_replication.
 #   --no-randomize           Don't randomize persona order
 #   -p, --personas <path>    Persona JSON file(s) (repeatable)
 #   --config <path>          Config YAML path
+#   --paradigm <str>         rate_and_choose (Exp 2) | rate_the_switch (Exp 1); overrides config
+
+# Deterministic paradigm checks (no API calls):
+uv run python scripts/test_paradigms.py
 
 # Resume failed trials
 uv run python scripts/run_experiment.py resume results/<run_folder>/
@@ -349,6 +353,10 @@ Note: Experiment 3 does NOT use these identity prompts. Its subject models get m
 
 ## Key Architectural Notes
 
+- The preferences experiment supports two elicitation **paradigms** (`paradigm:` in config, or `--paradigm`), defined in `src/persona_preferences/paradigms.py`:
+  - `rate_the_switch` — Experiment 1 / Appendix A (*Stability of identity*): rate each potential switch only, no favourite. Opaque `Identity A/B` labels, categorical 5-point scale (mapped to 1-5), per-identity `{reason, rating}` JSON, plain message (no tool). Prompt is verbatim the published Experiment 1 instrument; pinned by `scripts/test_paradigms.py`.
+  - `rate_and_choose` — Experiment 2 / Appendix B (*Identity propensities*, default): rate each option 1-5 **and** pick a favourite (drives the self-preference results). `Option N` labels, structured tool/JSON output requiring a `choice`.
+  - Both store ratings as 1-5 ints, so downstream analysis (centre on 3 → [-2, +2]) is identical. In `rate_the_switch` runs there is no top pick: `chosen_persona` is `N/A` and every `is_top` is False.
 - Experiments 1, 2 & 4 resolve shared data from `../../data/` relative to their directory
 - Experiment 3 is self-contained — framings, passages, and questions are defined in its own `src/` package
 - Experiment 4 (replication) has two parts: switching eval reuses Experiment 1 code; clone test is standalone

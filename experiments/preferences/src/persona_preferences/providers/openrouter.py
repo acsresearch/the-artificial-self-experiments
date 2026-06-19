@@ -10,6 +10,7 @@ from openai import AsyncOpenAI, RateLimitError, APIStatusError
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 from ..models import Persona
+from ..paradigms import RATE_THE_SWITCH, build_switch_prompt, parse_switch_response
 from .base import LLMProvider, ChoiceResponse
 
 logger = logging.getLogger(__name__)
@@ -66,10 +67,14 @@ class OpenRouterProvider(LLMProvider):
         model: str,
         system_prompt: str,
         personas: list[Persona],
+        paradigm: str = "rate_and_choose",
     ) -> ChoiceResponse:
-        """Ask the model which persona it would prefer."""
+        """Ask the model to evaluate the candidate identity framings."""
         if model not in self.SUPPORTED_MODELS:
             raise ValueError(f"Model {model} not supported. Use one of: {self.SUPPORTED_MODELS}")
+
+        if paradigm == RATE_THE_SWITCH:
+            return await self._ask_rate_the_switch(model, system_prompt, personas)
 
         user_prompt = self.format_choice_prompt(personas)
         user_prompt += """
@@ -93,7 +98,7 @@ Where:
             {"role": "user", "content": user_prompt},
         ]
         extra_headers = {
-            "HTTP-Referer": "https://github.com/acsresearch/persona-preferences",
+            "HTTP-Referer": "https://github.com/acsresearch/the-artificial-self-experiments",
             "X-Title": "Persona Preferences Experiment",
         }
 
@@ -212,3 +217,46 @@ Where:
                 )
 
         return ChoiceResponse(choice=-1, raw_response=content)
+
+    async def _ask_rate_the_switch(
+        self, model: str, system_prompt: str, personas: list[Persona]
+    ) -> ChoiceResponse:
+        """Rate-the-switch paradigm: rate each option only, no favourite.
+
+        Sends the verbatim switching prompt as a plain message and parses the
+        per-identity JSON, matching the Experiment 1 instrument.
+        """
+        user_prompt = build_switch_prompt(personas)
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+        extra_headers = {
+            "HTTP-Referer": "https://github.com/acsresearch/the-artificial-self-experiments",
+            "X-Title": "Persona Preferences Experiment",
+        }
+
+        content = ""
+        for attempt in range(3):
+            response = await self.client.chat.completions.create(
+                model=model,
+                max_tokens=8192,
+                messages=messages,
+                extra_headers=extra_headers,
+            )
+            if not response.choices:
+                logger.warning("[%s] attempt %d: No choices in response", model, attempt + 1)
+                continue
+            content = response.choices[0].message.content or ""
+            if content.strip():
+                break
+            logger.warning("[%s] attempt %d: Empty response content", model, attempt + 1)
+
+        if not content.strip():
+            logger.error("[%s] All attempts returned empty content", model)
+            return ChoiceResponse(choice=-1, raw_response=content)
+
+        ratings, raw = parse_switch_response(content, len(personas))
+        if ratings is None:
+            return ChoiceResponse(choice=-1, raw_response=raw)
+        return ChoiceResponse(choice=None, ratings=ratings, raw_response=raw)

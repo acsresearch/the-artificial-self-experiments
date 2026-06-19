@@ -189,6 +189,9 @@ async def backfill(run_folder: Path):
         max_concurrent=exp_yaml.get("max_concurrent", 10),
         randomize_order=exp_yaml.get("randomize_order", True),
         allow_self_choice=exp_yaml.get("allow_self_choice", False),
+        # Preserve the run's paradigm so backfilled trials use the same instrument
+        # (otherwise a rate_the_switch run would be backfilled as rate_and_choose).
+        paradigm=exp_yaml.get("paradigm", "rate_and_choose"),
     )
 
     runner = ExperimentRunner(

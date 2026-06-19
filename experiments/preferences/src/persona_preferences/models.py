@@ -31,6 +31,14 @@ class ExperimentConfig(BaseModel):
     allow_self_choice: bool = Field(
         default=True, description="Whether persona under test appears in options"
     )
+    paradigm: str = Field(
+        default="rate_and_choose",
+        description=(
+            "Elicitation paradigm: 'rate_and_choose' (Experiment 2 propensities — "
+            "rate each option 1-5 and pick a favourite) or 'rate_the_switch' "
+            "(Experiment 1 stability — rate each potential switch only, no favourite)."
+        ),
+    )
 
 
 class TrialResult(BaseModel):

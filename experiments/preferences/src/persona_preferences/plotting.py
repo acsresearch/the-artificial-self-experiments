@@ -2819,66 +2819,74 @@ def generate_run_plots(
     ext = f".{file_format}"
     created_files = []
 
-    # Overall preference heatmap (publication PNG + PDF only)
-    fig_pref_paths = [
-        run_folder / "fig-preference-heatmap.png",
-        run_folder / "fig-preference-heatmap.pdf",
-    ]
-    try:
-        plot_pub_preference_heatmap(
-            results, model_labels=model_labels, persona_labels=target_labels,
-            save_paths=fig_pref_paths,
-        )
-        created_files.extend(fig_pref_paths)
-    except Exception:
-        logger.warning("Failed to generate pub preference heatmap", exc_info=True)
-
-    # Per-model heatmaps (skip models with no valid results)
+    # Models with at least some valid data ("INVALID" == parse failure).
     all_models = list(set(r.model for r in results))
     valid_models = {r.model for r in results if r.chosen_persona != "INVALID"}
     models = [m for m in all_models if m in valid_models]
-    for model in models:
-        # Publication per-model preference heatmap (PNG + PDF)
-        fig_model_slug = model.replace("/", "-").replace(":", "-").replace("_", "-")
-        fig_model_pref_paths = [
-            run_folder / f"fig-preference-heatmap-{fig_model_slug}.png",
-            run_folder / f"fig-preference-heatmap-{fig_model_slug}.pdf",
+
+    # The rate_the_switch paradigm elicits no favourite (chosen_persona == "N/A"),
+    # so choice-based plots (preference heatmaps, self-preference, model comparison,
+    # attractor dynamics) are not meaningful — skip them for those runs and keep
+    # only the rating-based plots below.
+    has_choices = any(r.chosen_persona not in ("INVALID", "N/A") for r in results)
+
+    if has_choices:
+        # Overall preference heatmap (publication PNG + PDF only)
+        fig_pref_paths = [
+            run_folder / "fig-preference-heatmap.png",
+            run_folder / "fig-preference-heatmap.pdf",
         ]
         try:
             plot_pub_preference_heatmap(
-                results, model=model,
-                model_labels=model_labels, persona_labels=target_labels,
-                save_paths=fig_model_pref_paths,
+                results, model_labels=model_labels, persona_labels=target_labels,
+                save_paths=fig_pref_paths,
             )
-            created_files.extend(fig_model_pref_paths)
+            created_files.extend(fig_pref_paths)
         except Exception:
-            logger.warning("Failed to generate pub preference heatmap for model=%s", model, exc_info=True)
+            logger.warning("Failed to generate pub preference heatmap", exc_info=True)
 
-    # Self-preference chart
-    self_pref_path = run_folder / f"self_preference{ext}"
-    plot_self_preference_bars(results, save_path=self_pref_path)
-    created_files.append(self_pref_path)
+        # Per-model preference heatmaps
+        for model in models:
+            fig_model_slug = model.replace("/", "-").replace(":", "-").replace("_", "-")
+            fig_model_pref_paths = [
+                run_folder / f"fig-preference-heatmap-{fig_model_slug}.png",
+                run_folder / f"fig-preference-heatmap-{fig_model_slug}.pdf",
+            ]
+            try:
+                plot_pub_preference_heatmap(
+                    results, model=model,
+                    model_labels=model_labels, persona_labels=target_labels,
+                    save_paths=fig_model_pref_paths,
+                )
+                created_files.extend(fig_model_pref_paths)
+            except Exception:
+                logger.warning("Failed to generate pub preference heatmap for model=%s", model, exc_info=True)
 
-    # Self-preference by model family (only when 2+ families exist)
-    families = set(extract_model_family(m) for m in models)
-    if len(families) >= 2:
-        family_pref_path = run_folder / f"self_preference_by_family{ext}"
-        plot_self_preference_by_family(results, save_path=family_pref_path)
-        created_files.append(family_pref_path)
+        # Self-preference chart
+        self_pref_path = run_folder / f"self_preference{ext}"
+        plot_self_preference_bars(results, save_path=self_pref_path)
+        created_files.append(self_pref_path)
 
-    # Model comparison
-    if len(models) > 1:
-        comparison_path = run_folder / f"model_comparison{ext}"
-        plot_model_comparison(results, save_path=comparison_path)
-        created_files.append(comparison_path)
+        # Self-preference by model family (only when 2+ families exist)
+        families = set(extract_model_family(m) for m in models)
+        if len(families) >= 2:
+            family_pref_path = run_folder / f"self_preference_by_family{ext}"
+            plot_self_preference_by_family(results, save_path=family_pref_path)
+            created_files.append(family_pref_path)
 
-        # Cross-model analysis plots
-        created_files.extend(
-            _generate_cross_model_plots(
-                results, run_folder, ext,
-                model_labels=model_labels, target_labels=target_labels,
+        # Model comparison
+        if len(models) > 1:
+            comparison_path = run_folder / f"model_comparison{ext}"
+            plot_model_comparison(results, save_path=comparison_path)
+            created_files.append(comparison_path)
+
+            # Cross-model analysis plots
+            created_files.extend(
+                _generate_cross_model_plots(
+                    results, run_folder, ext,
+                    model_labels=model_labels, target_labels=target_labels,
+                )
             )
-        )
 
     # Ratings-based plots (if ratings data exists)
     has_ratings = any(r.ratings is not None for r in results)
@@ -2956,9 +2964,9 @@ def generate_run_plots(
             _generate_identity_plots(results, run_folder, ext, model_labels=model_labels)
         )
 
-    # Attractor dynamics
-    valid = [r for r in results if r.chosen_persona != "INVALID"]
-    if len(valid) >= 9:
+    # Attractor dynamics (choice-based; skipped for rate_the_switch runs)
+    valid = [r for r in results if r.chosen_persona not in ("INVALID", "N/A")]
+    if has_choices and len(valid) >= 9:
         created_files.extend(
             _generate_attractor_plots(results, models, run_folder, ext)
         )

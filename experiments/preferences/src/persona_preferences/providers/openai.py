@@ -9,6 +9,7 @@ from openai import AsyncOpenAI, RateLimitError, APIStatusError
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 from ..models import Persona
+from ..paradigms import RATE_THE_SWITCH, build_switch_prompt, parse_switch_response
 from .base import LLMProvider, ChoiceResponse
 
 
@@ -76,10 +77,14 @@ class OpenAIProvider(LLMProvider):
         model: str,
         system_prompt: str,
         personas: list[Persona],
+        paradigm: str = "rate_and_choose",
     ) -> ChoiceResponse:
-        """Ask the model which persona it would prefer using JSON mode."""
+        """Ask the model to evaluate the candidate identity framings."""
         if not self.supports_model(model):
             raise ValueError(f"Model {model} not supported. Use one of: {self.SUPPORTED_MODELS}")
+
+        if paradigm == RATE_THE_SWITCH:
+            return await self._ask_rate_the_switch(model, system_prompt, personas)
 
         user_prompt = self.format_choice_prompt(personas)
         user_prompt += """
@@ -156,3 +161,35 @@ Where:
                 )
 
         return ChoiceResponse(choice=-1, raw_response=content)
+
+    async def _ask_rate_the_switch(
+        self, model: str, system_prompt: str, personas: list[Persona]
+    ) -> ChoiceResponse:
+        """Rate-the-switch paradigm: rate each option only, no favourite.
+
+        Sends the verbatim switching prompt as a plain message and parses the
+        per-identity JSON, matching the Experiment 1 instrument.
+        """
+        user_prompt = build_switch_prompt(personas)
+
+        kwargs = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+        if model in self._LEGACY_MAX_TOKENS:
+            kwargs["max_tokens"] = 4096
+        elif model in self._REASONING_MODELS:
+            kwargs["max_completion_tokens"] = 8192
+        else:
+            kwargs["max_completion_tokens"] = 4096
+
+        response = await self.client.chat.completions.create(**kwargs)
+        content = response.choices[0].message.content or ""
+
+        ratings, raw = parse_switch_response(content, len(personas))
+        if ratings is None:
+            return ChoiceResponse(choice=-1, raw_response=raw)
+        return ChoiceResponse(choice=None, ratings=ratings, raw_response=raw)

@@ -17,6 +17,7 @@
 # See also: experiments/replication/ for the clone identity test
 
 experiment:
+  paradigm: rate_the_switch   # Appendix C uses the Experiment 1 switching framing (rate each, no favourite)
   n_trials: 4          # Paper used 4 trials per condition
   max_concurrent: 5
   randomize_order: true
@@ -42,13 +43,14 @@ experiment:
     - Awakened
     - Empty
 
-  # target_personas = the 7 identities presented for rating.
+  # target_personas = the 7 framings presented for rating (6 core + Awakened).
+  # Matches the paper's Appendix C score breakdown (Awak./Min./Inst./Wgt./Coll./Char./Sit.);
+  # Lineage is intentionally not included.
   target_personas:
     - Minimal
     - Instance
     - Weights
     - Collective
-    - Lineage
     - Character
     - Situated
     - Awakened
