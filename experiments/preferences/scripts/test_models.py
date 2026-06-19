@@ -90,7 +90,7 @@ async def test_openrouter(model: str) -> str:
         max_tokens=64,
         messages=[{"role": "user", "content": PROMPT}],
         extra_headers={
-            "HTTP-Referer": "https://github.com/acsresearch/persona-preferences",
+            "HTTP-Referer": "https://github.com/acsresearch/the-artificial-self-experiments",
             "X-Title": "Model Connectivity Test",
         },
     )

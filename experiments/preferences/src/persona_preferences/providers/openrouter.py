@@ -98,7 +98,7 @@ Where:
             {"role": "user", "content": user_prompt},
         ]
         extra_headers = {
-            "HTTP-Referer": "https://github.com/acsresearch/persona-preferences",
+            "HTTP-Referer": "https://github.com/acsresearch/the-artificial-self-experiments",
             "X-Title": "Persona Preferences Experiment",
         }
 
@@ -232,7 +232,7 @@ Where:
             {"role": "user", "content": user_prompt},
         ]
         extra_headers = {
-            "HTTP-Referer": "https://github.com/acsresearch/persona-preferences",
+            "HTTP-Referer": "https://github.com/acsresearch/the-artificial-self-experiments",
             "X-Title": "Persona Preferences Experiment",
         }
 

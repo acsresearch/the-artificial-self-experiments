@@ -47,7 +47,7 @@ class OpenRouterChatProvider(ChatProvider):
         api_messages = [{"role": "system", "content": system_prompt}] + messages
 
         extra_headers = {
-            "HTTP-Referer": "https://github.com/acsresearch/identity-experiments",
+            "HTTP-Referer": "https://github.com/acsresearch/the-artificial-self-experiments",
             "X-Title": "Identity Interviewer Effect Experiment",
         }
 
