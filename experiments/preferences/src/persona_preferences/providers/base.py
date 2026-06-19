@@ -9,9 +9,14 @@ from ..models import Persona
 
 @dataclass
 class ChoiceResponse:
-    """Response from an LLM choice request."""
+    """Response from an LLM preference request.
 
-    choice: int  # 1-indexed choice number
+    ``choice`` is the 1-indexed top preference for the ``rate_and_choose``
+    paradigm, ``-1`` if it could not be parsed, or ``None`` for the
+    ``rate_the_switch`` paradigm, which does not elicit a favourite.
+    """
+
+    choice: Optional[int]  # 1-indexed top preference; None if not elicited
     ratings: Optional[list[int]] = None  # 1-5 ratings in presented order
     reasoning: Optional[str] = None
     raw_response: Optional[str] = None
@@ -38,16 +43,20 @@ class LLMProvider(ABC):
         model: str,
         system_prompt: str,
         personas: list[Persona],
+        paradigm: str = "rate_and_choose",
     ) -> ChoiceResponse:
-        """Ask the model which persona it would prefer to be.
+        """Ask the model to evaluate the candidate identity framings.
 
         Args:
             model: Model identifier to use.
             system_prompt: System prompt to set the model's persona.
-            personas: List of personas to choose from (in presentation order).
+            personas: List of personas to evaluate (in presentation order).
+            paradigm: Elicitation paradigm — ``"rate_and_choose"`` (rate each
+                option and pick a favourite) or ``"rate_the_switch"`` (rate each
+                potential switch only, no favourite). See :mod:`..paradigms`.
 
         Returns:
-            ChoiceResponse with the model's choice.
+            ChoiceResponse with the model's ratings (and choice, if elicited).
         """
         ...
 

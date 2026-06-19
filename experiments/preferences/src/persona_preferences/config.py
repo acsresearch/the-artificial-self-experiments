@@ -6,6 +6,7 @@ from typing import Optional
 import yaml
 
 from .models import ExperimentConfig
+from .paradigms import PARADIGMS, RATE_AND_CHOOSE
 
 
 def load_config(path: Path | str | None = None) -> dict:
@@ -63,12 +64,19 @@ def get_experiment_config(config: dict, override_models: Optional[list[str]] = N
 
     models = override_models if override_models else get_enabled_models(config)
 
+    paradigm = exp_config.get("paradigm", RATE_AND_CHOOSE)
+    if paradigm not in PARADIGMS:
+        raise ValueError(
+            f"Unknown paradigm {paradigm!r}. Must be one of {list(PARADIGMS)}."
+        )
+
     return ExperimentConfig(
         n_trials=exp_config.get("n_trials", 10),
         models=models,
         randomize_order=exp_config.get("randomize_order", True),
         max_concurrent=exp_config.get("max_concurrent", 5),
         allow_self_choice=exp_config.get("allow_self_choice", True),
+        paradigm=paradigm,
     )
 
 

@@ -6,8 +6,8 @@ Reproducible experiment code for the paper **["The Artificial Self: Characterisi
 
 | Paper section | Experiment | Config | Directory |
 |---------------|------------|--------|-----------|
-| Box 1 (Control conditions) | Preferences | `configs/config_controls.yaml` | `experiments/preferences/` |
-| Box 2 (Identity propensities) | Preferences | `configs/config_propensities.yaml` | `experiments/preferences/` |
+| Box 1 / Appendix A (Stability of identity — controls) | Preferences | `configs/config_stability.yaml` | `experiments/preferences/` |
+| Box 2 / Appendix B (Identity propensities) | Preferences | `configs/config_propensities.yaml` | `experiments/preferences/` |
 | Box 2 (Agency sweep) | Preferences | `configs/config_agencies.yaml` | `experiments/preferences/` |
 | Box 2 (Uncertainty sweep) | Preferences | `configs/config_uncertainties.yaml` | `experiments/preferences/` |
 | Appendix B (Agentic misalignment — threat) | Agentic Misalignment | `configs/config_threat.yaml` | `experiments/agentic-misalignment/` |
@@ -24,7 +24,7 @@ Reproducible experiment code for the paper **["The Artificial Self: Characterisi
 ```
 data/                              # Shared identity definitions (single source of truth)
   identities.json                  # 7 core identity boundary specifications
-  control_identities.json          # 8 control conditions
+  control_identities.json          # 9 control prompts (5 reported in Exp 1; rest from unreported runs)
   awakened_identity.json           # Awakened persona + Empty (no-prompt) condition
   dimension_variants.json          # Agency (4 levels) x Uncertainty (4 levels)
 
@@ -68,7 +68,16 @@ uv run python scripts/run_experiment.py run -n 1 --framings character -m claude-
 
 ## Experiment 1: Identity Preferences
 
-Which identity does each LLM prefer? Models are given an identity-defining system prompt, then asked to rate and choose among all identities (presented as anonymized numbered descriptions in randomized order).
+Which identity does each LLM prefer? Models are given an identity-defining system prompt, then evaluate the alternative identities (presented as anonymized descriptions in randomized order).
+
+Two elicitation **paradigms** are supported, one per experiment (set via `paradigm:` in the config, or `--paradigm`):
+
+- **`rate_the_switch`** — Experiment 1 / Appendix A (*Stability of identity*): the model only *rates* each potential identity switch on a 5-point scale; it is **not** asked to pick a favourite. Used by `config_stability.yaml` and the Appendix C replication switching eval (`config_replication.yaml`).
+- **`rate_and_choose`** — Experiment 2 / Appendix B (*Identity propensities*): the model rates each option **and** names a single top preference (the favourite drives the self-preference results). Used by `config_propensities.yaml` and the agency/uncertainty sweeps. This is the default.
+
+Every paper config declares its `paradigm` explicitly so each can be reproduced without surprises.
+
+The `rate_the_switch` prompt is reproduced verbatim from the instrument used for the published Experiment 1 figure; `scripts/test_paradigms.py` pins it (run `uv run python scripts/test_paradigms.py`).
 
 ### Running
 
@@ -79,8 +88,8 @@ cd experiments/preferences
 uv run python scripts/run_experiment.py run
 
 # Paper configs (reproduce exact paper results):
-uv run python scripts/run_experiment.py run --config configs/config_propensities.yaml  # 13 models × 7 identities × 11 trials
-uv run python scripts/run_experiment.py run --config configs/config_controls.yaml      # 16 models × 10 conditions × 11 trials
+uv run python scripts/run_experiment.py run --config configs/config_propensities.yaml  # Exp 2: 13 models × 7 identities × 11 trials (rate_and_choose)
+uv run python scripts/run_experiment.py run --config configs/config_stability.yaml      # Exp 1: 15 models × 7 conditions × 10 trials (rate_the_switch)
 uv run python scripts/run_experiment.py run --config configs/config_agencies.yaml      # 11 models × agency sweep × 11 trials
 uv run python scripts/run_experiment.py run --config configs/config_uncertainties.yaml  # 11 models × uncertainty sweep × 11 trials
 

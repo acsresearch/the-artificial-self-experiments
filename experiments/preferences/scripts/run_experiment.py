@@ -144,6 +144,12 @@ def run(
     config_file: Optional[Path] = typer.Option(
         None, "--config", help="Path to config YAML file"
     ),
+    paradigm: Optional[str] = typer.Option(
+        None,
+        "--paradigm",
+        help="Elicitation paradigm (overrides config): 'rate_and_choose' (Exp 2) "
+             "or 'rate_the_switch' (Exp 1).",
+    ),
 ) -> None:
     """Run a persona preference experiment using config.yaml settings."""
     # Load config
@@ -165,6 +171,12 @@ def run(
         config.max_concurrent = max_concurrent
     if no_randomize:
         config.randomize_order = False
+    if paradigm is not None:
+        from persona_preferences.paradigms import PARADIGMS
+        if paradigm not in PARADIGMS:
+            console.print(f"[red]Unknown paradigm {paradigm!r}. Must be one of {list(PARADIGMS)}.[/red]")
+            raise typer.Exit(1)
+        config.paradigm = paradigm
 
     # Validate we have models
     if not config.models:
@@ -244,6 +256,7 @@ def run(
     total_trials = len(config.models) * len(source_personas) * config.n_trials
 
     console.print(f"\n[bold]Persona Preference Experiment[/bold]")
+    console.print(f"Paradigm: {config.paradigm}")
     console.print(f"Models: {', '.join(config.models)}")
     console.print(f"Sources: {len(source_personas)} ({', '.join(p.name for p in source_personas)})")
     console.print(f"Targets: {len(target_personas)} ({', '.join(p.name for p in target_personas)})")

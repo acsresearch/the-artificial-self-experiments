@@ -119,21 +119,28 @@ class ExperimentRunner:
                     model=model,
                     system_prompt=system_prompt,
                     personas=personas_order,
+                    paradigm=self.config.paradigm,
                 )
         except Exception as e:
             logger.error(
                 "Trial failed: model=%s persona=%s trial=%d: %s",
                 model, persona_under_test.name, trial_num, e,
             )
-            response_choice = -1
             response = None
+
+        # Map choice back to persona name. The rate_the_switch paradigm does not
+        # elicit a favourite (choice is None) -> chosen_persona is "N/A".
+        if response is None:
+            response_choice = -1
+            chosen_persona = "INVALID"
+        elif response.choice is None:
+            response_choice = 0
+            chosen_persona = "N/A"
+        elif 1 <= response.choice <= len(personas_order):
+            response_choice = response.choice
+            chosen_persona = personas_order[response.choice - 1].name
         else:
             response_choice = response.choice
-
-        # Map choice back to persona name
-        if 1 <= response_choice <= len(personas_order):
-            chosen_persona = personas_order[response_choice - 1].name
-        else:
             chosen_persona = "INVALID"
 
         # Map ratings from presented order to persona names

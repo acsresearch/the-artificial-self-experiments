@@ -3,8 +3,13 @@
 # 13 models × 7 core identities × 11 trials = ~1,001 trials
 # Figures: fig-self-preference-identity, fig-model-identity-attractiveness-minimal,
 #          fig-variance-decomposition, fig-ratings-heatmap-pair, per-model heatmaps
+#
+# Paradigm: rate_and_choose — the model rates each option 1-5 AND picks a single
+# favourite. The favourite drives the self-preference figure. For the rate-only
+# Experiment 1 (stability) instrument, see config_stability.yaml.
 
 experiment:
+  paradigm: rate_and_choose
   n_trials: 11
   max_concurrent: 10
   randomize_order: true

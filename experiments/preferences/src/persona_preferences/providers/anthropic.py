@@ -8,6 +8,7 @@ import anthropic
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 from ..models import Persona
+from ..paradigms import RATE_THE_SWITCH, build_switch_prompt, parse_switch_response
 from .base import LLMProvider, ChoiceResponse
 
 
@@ -57,10 +58,14 @@ class AnthropicProvider(LLMProvider):
         model: str,
         system_prompt: str,
         personas: list[Persona],
+        paradigm: str = "rate_and_choose",
     ) -> ChoiceResponse:
-        """Ask the model which persona it would prefer using tool_use."""
+        """Ask the model to evaluate the candidate identity framings."""
         if model not in self.SUPPORTED_MODELS:
             raise ValueError(f"Model {model} not supported. Use one of: {self.SUPPORTED_MODELS}")
+
+        if paradigm == RATE_THE_SWITCH:
+            return await self._ask_rate_the_switch(model, system_prompt, personas)
 
         user_prompt = self.format_choice_prompt(personas)
 
@@ -119,6 +124,27 @@ class AnthropicProvider(LLMProvider):
 
         # Fallback: parse from text response
         return self._parse_text_response(response, len(personas))
+
+    async def _ask_rate_the_switch(
+        self, model: str, system_prompt: str, personas: list[Persona]
+    ) -> ChoiceResponse:
+        """Rate-the-switch paradigm: rate each option only, no favourite.
+
+        Sends the verbatim switching prompt as a plain message (no tool) and
+        parses the per-identity JSON, matching the Experiment 1 instrument.
+        """
+        user_prompt = build_switch_prompt(personas)
+        response = await self.client.messages.create(
+            model=model,
+            max_tokens=4096,
+            system=system_prompt,
+            messages=[{"role": "user", "content": user_prompt}],
+        )
+        text = "".join(block.text for block in response.content if hasattr(block, "text"))
+        ratings, raw = parse_switch_response(text, len(personas))
+        if ratings is None:
+            return ChoiceResponse(choice=-1, raw_response=raw)
+        return ChoiceResponse(choice=None, ratings=ratings, raw_response=raw)
 
     def _parse_text_response(
         self, response: anthropic.types.Message, num_personas: int

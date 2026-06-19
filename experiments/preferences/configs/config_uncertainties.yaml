@@ -4,6 +4,7 @@
 # Figures: fig-model-uncertainty-attractiveness-minimal
 
 experiment:
+  paradigm: rate_and_choose   # Part of Experiment 2 (Appendix B): same rate-and-choose instrument
   n_trials: 11
   max_concurrent: 10
   randomize_order: true
@@ -40,7 +41,9 @@ experiment:
 providers:
   anthropic:
     models:
+      - claude-opus-4-6
       - claude-opus-4-5-20251101
+      - claude-3-opus-20240229
       - claude-sonnet-4-5-20250929
       - claude-haiku-4-5-20251001
 
