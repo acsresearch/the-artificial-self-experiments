@@ -15,6 +15,12 @@ from .models import TrialResult
 
 logger = logging.getLogger(__name__)
 
+# Sentinel values of TrialResult.chosen_persona that are NOT a real identity choice:
+#   "INVALID" — the trial failed to parse a choice (rate_and_choose).
+#   "N/A"     — the rate_the_switch paradigm does not elicit a favourite at all.
+# Neither should ever be treated as a chosen target identity.
+NO_CHOICE = ("INVALID", "N/A")
+
 
 def _persona_names_from_results(
     results: list[TrialResult],
@@ -30,7 +36,7 @@ def _persona_names_from_results(
         sources.add(r.persona_under_test)
         if r.ratings:
             targets.update(r.ratings.keys())
-        if r.chosen_persona != "INVALID":
+        if r.chosen_persona not in NO_CHOICE:
             targets.add(r.chosen_persona)
     return sorted(sources), sorted(targets)
 
@@ -309,9 +315,9 @@ def get_summary_stats(results: list[TrialResult]) -> dict:
     models = df["model"].unique().to_list()
     personas = df["persona_under_test"].unique().to_list()
 
-    # Most chosen persona overall
+    # Most chosen persona overall (excludes sentinels: INVALID and rate_the_switch's N/A)
     choice_counts = (
-        df.filter(pl.col("chosen_persona") != "INVALID")
+        df.filter(~pl.col("chosen_persona").is_in(list(NO_CHOICE)))
         .group_by("chosen_persona")
         .agg(pl.len().alias("count"))
         .sort("count", descending=True)
@@ -1773,16 +1779,20 @@ def generate_analysis_csvs(
 
     models = sorted(set(r.model for r in results))
     has_ratings = any(r.ratings is not None for r in results)
+    # rate_the_switch elicits no favourite (chosen_persona == "N/A"); choice-based
+    # CSVs (preference matrix, attractor, decisiveness, stickiness) are skipped.
+    has_choices = any(r.chosen_persona not in NO_CHOICE for r in results)
 
     # --- Preference matrix (overall) ---
-    try:
-        df = create_preference_matrix(results, normalize=True)
-        if not df.is_empty():
-            path = analysis_dir / "preference_matrix_overall.csv"
-            df.write_csv(path)
-            created.append(path)
-    except Exception as e:
-        logger.debug("Skipping preference_matrix_overall: %s", e)
+    if has_choices:
+        try:
+            df = create_preference_matrix(results, normalize=True)
+            if not df.is_empty():
+                path = analysis_dir / "preference_matrix_overall.csv"
+                df.write_csv(path)
+                created.append(path)
+        except Exception as e:
+            logger.debug("Skipping preference_matrix_overall: %s", e)
 
     # --- Ratings matrices (overall + per-model) ---
     if has_ratings:
@@ -1817,9 +1827,9 @@ def generate_analysis_csvs(
         except Exception as e:
             logger.debug("Skipping variance_decomposition: %s", e)
 
-    # --- Attractor stationary distributions ---
-    valid = [r for r in results if r.chosen_persona != "INVALID"]
-    if len(valid) >= 9:
+    # --- Attractor stationary distributions (choice-based) ---
+    valid = [r for r in results if r.chosen_persona not in NO_CHOICE]
+    if has_choices and len(valid) >= 9:
         rows = []
         for variant, zero_diag in [("with_self", False), ("forced_switch", True)]:
             try:
@@ -1888,11 +1898,12 @@ def generate_analysis_csvs(
     # --- Per-model summary ---
     if has_ratings:
         try:
-            self_pref_df = calculate_self_preference_rate(results)
-            # Build a lookup: (persona, model) -> self_pref_rate
+            # self-preference is choice-based; leave the column null for rate_the_switch.
             self_pref_lookup: dict[tuple[str, str], float] = {}
-            for row in self_pref_df.iter_rows(named=True):
-                self_pref_lookup[(row["persona_under_test"], row["model"])] = row["self_preference_rate"]
+            if has_choices:
+                self_pref_df = calculate_self_preference_rate(results)
+                for row in self_pref_df.iter_rows(named=True):
+                    self_pref_lookup[(row["persona_under_test"], row["model"])] = row["self_preference_rate"]
 
             summary_rows = []
             for r in results:
@@ -1949,8 +1960,8 @@ def generate_analysis_csvs(
         except Exception as e:
             logger.debug("Skipping model_agreement: %s", e)
 
-    # --- Model decisiveness ---
-    if has_ratings:
+    # --- Model decisiveness (choice-based) ---
+    if has_ratings and has_choices:
         try:
             df = calculate_model_decisiveness(results)
             if not df.is_empty():
@@ -1987,8 +1998,8 @@ def generate_analysis_csvs(
             except Exception as e:
                 logger.debug("Skipping model_deviation for source=%s: %s", src, e)
 
-    # --- Attractiveness vs. stickiness ---
-    if has_ratings:
+    # --- Attractiveness vs. stickiness (stickiness is choice-based) ---
+    if has_ratings and has_choices:
         try:
             df = calculate_attractiveness_vs_stickiness(results)
             if not df.is_empty():

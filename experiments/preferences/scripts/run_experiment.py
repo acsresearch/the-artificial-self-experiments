@@ -432,6 +432,9 @@ def resume(
         randomize_order=exp_yaml.get("randomize_order", True),
         max_concurrent=max_concurrent,
         allow_self_choice=exp_yaml.get("allow_self_choice", True),
+        # Preserve the run's paradigm so retried trials use the same instrument
+        # (otherwise a rate_the_switch run would be retried as rate_and_choose).
+        paradigm=exp_yaml.get("paradigm", "rate_and_choose"),
     )
 
     # Track retry progress
